@@ -1,4 +1,4 @@
-(defproject org.yamlstar/snakeyaml-engine "0.1.0"
+(defproject org.yamlstar/snakeyaml-engine "0.1.1"
   :description "A fast pure-Clojure port of the SnakeYAML Engine parser"
   :url "https://github.com/yaml/snakeyaml-engine-clj"
 
