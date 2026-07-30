@@ -1,0 +1,6 @@
+literal: |
+  # scalar content
+  value
+# after scalar
+folded: >
+  other

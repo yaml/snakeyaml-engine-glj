@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Copyright 2026 The snakeyaml-engine-clj Contributors
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+
+version=${1:-}
+git_cmd=${GIT:-git}
+
+die() {
+  printf 'release state invalid: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+  die 'VERSION must have the form x.y.z'
+[[ $("$git_cmd" branch --show-current) == main ]] ||
+  die 'release commit must be on main'
+[[ -z $("$git_cmd" status --porcelain) ]] ||
+  die 'git tree is not clean'
+[[ $("$git_cmd" log -1 --format=%s) == "Release $version" ]] ||
+  die "HEAD subject must be: Release $version"
+
+expected="(defproject org.yamlstar/snakeyaml-engine \"$version\""
+[[ $(sed -n '1p' project.clj) == "$expected" ]] ||
+  die "project.clj does not declare version $version"
+
+changed=$("$git_cmd" diff-tree --no-commit-id --name-only -r HEAD)
+[[ $changed == project.clj ]] ||
+  die 'the release commit must change only project.clj'
+
+printf 'Release commit is valid: %s\n' "$version"

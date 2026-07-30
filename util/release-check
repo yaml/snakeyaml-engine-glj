@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Copyright 2026 The snakeyaml-engine-clj Contributors
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+
+version=${1:-}
+git_cmd=${GIT:-git}
+
+die() {
+  printf 'release check failed: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+  die 'VERSION must have the form x.y.z'
+[[ -n ${CLOJARS_USERNAME:-} && -n ${CLOJARS_PASSWORD:-} ]] ||
+  die 'CLOJARS_USERNAME and CLOJARS_PASSWORD must be set'
+
+"$git_cmd" rev-parse --verify HEAD >/dev/null 2>&1 ||
+  die 'the repository has no commits'
+[[ $("$git_cmd" branch --show-current) == main ]] ||
+  die 'releases must be made from main'
+[[ -z $("$git_cmd" status --porcelain) ]] ||
+  die 'git tree is not clean'
+[[ -n $("$git_cmd" config user.name || true) ]] ||
+  die 'git user.name is not configured'
+[[ -n $("$git_cmd" config user.email || true) ]] ||
+  die 'git user.email is not configured'
+"$git_cmd" remote get-url origin >/dev/null 2>&1 ||
+  die 'git remote origin is not configured'
+
+"$git_cmd" fetch --quiet origin main ||
+  die 'could not fetch origin/main'
+[[ $("$git_cmd" rev-parse HEAD) == \
+   $("$git_cmd" rev-parse refs/remotes/origin/main) ]] ||
+  die 'local main must exactly match origin/main before the version bump'
+
+tag="v$version"
+! "$git_cmd" rev-parse --verify --quiet "refs/tags/$tag" >/dev/null ||
+  die "local tag $tag already exists"
+[[ -z $("$git_cmd" ls-remote --tags origin "refs/tags/$tag") ]] ||
+  die "remote tag $tag already exists"
+
+current=$(
+  sed -n \
+    's/^(defproject org\.yamlstar\/snakeyaml-engine "\([^"]*\)".*/\1/p' \
+    project.clj
+)
+[[ -n $current ]] ||
+  die 'could not read the version from project.clj'
+[[ $current != "$version" ]] ||
+  die "project.clj is already at $version; use the phase targets to resume"
+
+printf 'Release preflight passed: %s -> %s\n' "$current" "$version"
